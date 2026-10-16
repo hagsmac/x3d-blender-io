@@ -46,10 +46,16 @@ weights a studio-gradient reflection and a Blinn-Phong highlight, and the `blend
 compiles in X_ITE with no console messages and the shader uniforms animate. The suite's generator writes an
 identical copy (`out/reference/glsl_golden.x3d`); they are byte-for-byte equal.
 
-## Suggested next step (from the original run)
+## Status: phantom-sphere bug fixed on this branch
 
-Fix the phantom-sphere bug: one small change to the fallback in `iter_shapes()`. The suite would flip those three
-cases to PASS.
+Fixed with a small change: the extractor now marks mesh-like objects that evaluate to no faces (`IRInstance.no_faces`,
+set in `extract.py`), and `IRInstance.iter_shapes()` yields no shape for them, so the object keeps its Transform but
+no placeholder `<Sphere>` is written. Hand-built IR instances without the flag keep the documented primitive-hint
+fallback (covered by a regression test). Two unit tests were added to `tests/test_emit_x3d40.py`.
+
+Re-run on Blender 5.1.0: `Z01.wire.robust`, `Z01.empty.robust` and `Z09.gn.nophantom` now **PASS**; CORE is
+**146 / 147**. The one remaining failure is `Z06.decoy.ao` (the `ao` keyword matched against the full texture path).
+Scoreboard: `reports/x3d_validation_report_blender51_after_phantom_fix.html`.
 
 ---
 
@@ -60,7 +66,7 @@ at `a4238a6`), headless, `--factory-startup`, exporter registered from `<repo>/s
 
 | tier | result on 5.1.0 | original (5.2.2) |
 |---|---|---|
-| CORE | **143 / 147** pass, 4 FAIL | 143 / 147 |
+| CORE | **143 / 147** pass, 4 FAIL (before the phantom-sphere fix; 146 / 147 after, see above) | 143 / 147 |
 | FIDELITY | 2 PASS, **19 WARN** | 2 PASS, 19 WARN |
 | ROADMAP | **26 MISSING**, 0 NEW | 26 MISSING |
 
