@@ -57,6 +57,18 @@ Re-run on Blender 5.1.0: `Z01.wire.robust`, `Z01.empty.robust` and `Z09.gn.nopha
 **146 / 147**. The one remaining failure is `Z06.decoy.ao` (the `ao` keyword matched against the full texture path).
 Scoreboard: `reports/x3d_validation_report_blender51_after_phantom_fix.html`.
 
+## Status: occlusion false positive fixed on this branch
+
+`material.py:_find_labeled_image_node()` no longer searches the image's file path (the image name already carries the
+file's base name), and short keywords (3 characters or fewer, i.e. `ao`) must now match a whole word, with camelCase
+split (`WallAO`, `AOMap`, `AmbientOcclusion` all still match; `kaolin`, `Naomi`, `cacao` do not). Longer keywords such
+as `occlusion` still match as substrings. Four unit tests were added in `tests/test_material_analysis.py`.
+
+Re-run on Blender 5.1.0: `Z06.decoy.ao` now **PASSES** and CORE is **147 / 147** (validator exit code 0); FIDELITY
+2 pass / 19 warn and ROADMAP 26 missing are unchanged. Scoreboard:
+`reports/x3d_validation_report_blender51_core_147_of_147.html`. The 19 FIDELITY warnings are known approximations and
+have not been addressed.
+
 ---
 
 ## Reproduction on Blender 5.1.0 (this integration)

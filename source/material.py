@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 try:
     from .ir import IRPBRMaterial, IRTextureRef, IRTextureTransform
@@ -115,23 +116,40 @@ def _recursive_find_nodes_by_idname(node_tree, idname, results=None):
     return results
 
 
+_SHORT_KEYWORD_MAX_LEN = 3
+
+
+def _name_tokens(text):
+    """Lower-cased word tokens of a node or image name: split on anything that is not a letter or digit, and on
+    camelCase boundaries ("AmbientOcclusion" -> ambient, occlusion; "AOMap" -> ao, map)."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", text)
+    return [token for token in re.split(r"[^A-Za-z0-9]+", spaced.lower()) if token]
+
+
+def _name_matches_keyword(text, keyword):
+    """Short keywords such as "ao" must be a whole word ("wall_AO.png"), otherwise they match inside unrelated words
+    like "kaolin" or "Naomi". Longer keywords ("occlusion") are distinctive enough to match as substrings."""
+    keyword = keyword.lower()
+    if len(keyword) > _SHORT_KEYWORD_MAX_LEN:
+        return keyword in text.lower()
+    return keyword in _name_tokens(text)
+
+
 def _find_labeled_image_node(material, keywords):
+    """First Image Texture node whose node name, label or image name marks it with one of ``keywords``.
+
+    The image's file path is deliberately not searched: it holds directory names the artist did not choose for this
+    texture (``/home/Naomi/kaolin/...``), and the image name already carries the file's base name.
+    """
     node_tree = getattr(material, "node_tree", None)
     image_nodes = _recursive_find_nodes_by_idname(node_tree, ShaderNodeTypes.IMAGE_TEXTURE, results=[])
-    lowered_keywords = tuple(keyword.lower() for keyword in keywords)
     for node in image_nodes:
-        haystack = " ".join(
-            filter(
-                None,
-                (
-                    getattr(node, "name", ""),
-                    getattr(node, "label", ""),
-                    getattr(getattr(node, "image", None), "name", ""),
-                    getattr(getattr(node, "image", None), "filepath", ""),
-                ),
-            )
-        ).lower()
-        if any(keyword in haystack for keyword in lowered_keywords):
+        names = (
+            getattr(node, "name", "") or "",
+            getattr(node, "label", "") or "",
+            getattr(getattr(node, "image", None), "name", "") or "",
+        )
+        if any(_name_matches_keyword(name, keyword) for name in names for keyword in keywords):
             return node
     return None
 
